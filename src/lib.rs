@@ -22,9 +22,11 @@ pub mod diff;
 pub mod elf;
 pub mod format;
 pub mod image;
+pub mod verify;
 
 pub use check::{check, Finding, Report, Severity, Stats};
 pub use diff::{diff, Difference, Side};
 pub use elf::{ElfInfo, ElfProblem};
 pub use format::{Error, InodeType, SuperBlock};
 pub use image::{Entry, Image};
+pub use verify::{verify, Mismatch, MismatchKind, VerifyError};

@@ -42,6 +42,8 @@ jobs:
           cargo run --quiet -- tree demo.img
           cargo run --quiet -- extract demo.img extracted
           test -f extracted/sub/inner.txt
+          # What was extracted must verify back against the image it came from.
+          cargo run --quiet -- verify demo.img extracted
           # A valid image must pass the checker with a zero exit code.
           cargo run --quiet -- check demo.img
 
@@ -49,7 +51,7 @@ jobs:
         shell: bash
         run: |
           set -eu
-          for args in "ls demo.img" "stat demo.img" "check demo.img" "file demo.img hello.txt"; do
+          for args in "ls demo.img" "stat demo.img" "check demo.img" "file demo.img hello.txt" "verify demo.img extracted"; do
             cargo run --quiet -- $args --json | python3 -m json.tool > /dev/null
           done
           cargo run --quiet -- diff demo.img demo.img --json | python3 -m json.tool > /dev/null

@@ -6,10 +6,30 @@ or `initproc` out of `fs.img`. The image is a build artefact, so the failure can
 be in the image, in the packer, or in the kernel — and the error usually does not
 say which.
 
-These four commands narrow it down, in this order. Each step assumes the previous
+These five commands narrow it down, in this order. Each step assumes the previous
 one came back clean.
 
-## 1. Is the file in the image at all?
+## 1. Does the image hold what you just built?
+
+```console
+$ easyfs verify fs.img ./build
+/hello.txt: same length, different contents (18 vs 18 bytes)
+1 difference(s)
+```
+
+This comes first because it can end the investigation on its own. The image is
+a copy of a directory, made by `easy-fs-fuse`, and the copy can be of the wrong
+directory, or of a directory holding binaries that were never rebuilt for
+`riscv64gc-unknown-none-elf`. Either way the image is fine, the kernel is fine,
+and the program in the image is not the program you think it is.
+
+Content is compared, not only length, because the interesting case is a rebuild
+that produces a binary of exactly the same size with different bytes in it.
+
+If this prints `image matches the directory`, the copy is not the problem and
+the steps below are about the image contents and the kernel.
+
+## 2. Is the file in the image at all?
 
 ```console
 $ easyfs ls fs.img
@@ -28,7 +48,7 @@ truncated. `easyfs stat fs.img` prints the superblock; a `total_blocks` larger
 than the file can hold means the image was cut short, which is what a failed or
 interrupted build leaves behind.
 
-## 2. Is the file the right kind of binary?
+## 3. Is the file the right kind of binary?
 
 ```console
 $ easyfs file fs.img user_shell
@@ -49,7 +69,7 @@ ways this goes wrong:
 The first is the common one: `cargo build` without `--target` produces a host
 binary, and it ends up in the image because the packer just copies files.
 
-## 3. Is the filesystem itself consistent?
+## 4. Is the filesystem itself consistent?
 
 ```console
 $ easyfs check fs.img
@@ -79,7 +99,7 @@ warning [elf-machine] /user_shell: /user_shell (inode 2) is ELF 64-bit LSB execu
 
 That one warning is usually the whole answer.
 
-## 4. Did anything change since it last worked?
+## 5. Did anything change since it last worked?
 
 ```console
 $ easyfs diff old.img new.img
@@ -92,7 +112,7 @@ Rebuilding the image is the normal fix for a broken one, and the first question
 afterwards is what actually changed. A file that disappeared, or a size that
 moved, usually points at the build step rather than at the kernel.
 
-## When all four come back clean
+## When all five come back clean
 
 Then the image is fine and the bug is in the kernel. The image side can no longer
 explain the failure, and these are the places to look next:

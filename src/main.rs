@@ -95,6 +95,18 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Check that an image holds exactly the files in a directory.
+    ///
+    /// Exits non-zero when anything differs, so it can gate a build.
+    Verify {
+        /// Path to the filesystem image.
+        image: PathBuf,
+        /// Directory the image was packed from.
+        dir: PathBuf,
+        /// Emit a JSON array instead of lines.
+        #[arg(long)]
+        json: bool,
+    },
     /// Print the whole directory tree.
     Tree {
         /// Path to the filesystem image.
@@ -418,6 +430,52 @@ fn run(cli: Cli) -> Result<(), String> {
                 }
             }
             println!("{} difference(s)", differences.len());
+        }
+        Command::Verify { image, dir, json } => {
+            let image = open(&image)?;
+            let mismatches = easyfs::verify::verify(&image, &dir)
+                .map_err(|e| format!("{}: {e}", dir.display()))?;
+
+            if json {
+                let rows: Vec<String> = mismatches
+                    .iter()
+                    .map(|m| {
+                        format!(
+                            "{{\"path\":{},\"kind\":{},\"image_size\":{},\"dir_size\":{}}}",
+                            json_string(&m.path),
+                            json_string(m.kind.code()),
+                            match m.image_size {
+                                Some(v) => v.to_string(),
+                                None => "null".to_string(),
+                            },
+                            match m.dir_size {
+                                Some(v) => v.to_string(),
+                                None => "null".to_string(),
+                            }
+                        )
+                    })
+                    .collect();
+                println!("[{}]", rows.join(","));
+            } else {
+                for m in &mismatches {
+                    let sizes = match (m.image_size, m.dir_size) {
+                        (Some(a), Some(b)) => format!(" ({a} vs {b} bytes)"),
+                        (Some(a), None) => format!(" ({a} bytes)"),
+                        (None, Some(b)) => format!(" ({b} bytes)"),
+                        (None, None) => String::new(),
+                    };
+                    println!("{}: {}{}", m.path, m.kind.describe(), sizes);
+                }
+                if mismatches.is_empty() {
+                    println!("image matches the directory");
+                } else {
+                    println!("{} difference(s)", mismatches.len());
+                }
+            }
+
+            if !mismatches.is_empty() {
+                return Err(format!("{} difference(s) found", mismatches.len()));
+            }
         }
         Command::Tree { image, path } => {
             let image = open(&image)?;

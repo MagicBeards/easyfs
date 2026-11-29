@@ -5,6 +5,29 @@ Notable changes, newest first. This project follows
 the public interface, so a flag being removed or changing meaning is a breaking
 change.
 
+## 0.6.0 — 2026-11-29
+
+### Added
+
+- `easyfs verify <img> <dir>`: compares an image against the directory it was
+  packed from, by path and by content. Reports a file the directory lost, a file
+  the image never got, a file replaced by a directory, a length change, and a
+  same-length change of contents. Exits non-zero on any difference, and takes
+  `--json`.
+- `verify`, `Mismatch`, `MismatchKind` and `VerifyError` in the library API.
+
+### Notes
+
+- This closes the last question the tool could not answer: `ls`, `file` and
+  `check` describe the image, `diff` compares two images, and `df` reports usage,
+  but none of them can say whether the image holds the binaries you just built.
+  A packer pointed at the wrong directory, or a program that was never rebuilt
+  for the target, produces a boot failure that looks exactly like a kernel bug.
+- `docs/TROUBLESHOOTING.md` now opens with it, because it can end the
+  investigation before any of the other steps are worth running.
+- Paths in `verify` output carry a leading slash, matching `diff`, so a consumer
+  can move between the two without reshaping keys.
+
 ## 0.5.0 — 2026-11-23
 
 ### Added
